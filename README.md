@@ -47,3 +47,7 @@ sound it plays. Volume and mute apply to both.
 The files in `mod/` are adapted from the `better-alerts` mod in
 [munza/herdr-mods](https://github.com/munza/herdr-mods), under the Apache License 2.0. See
 `mod/LICENSE` and `mod/NOTICE`.
+
+## License
+
+MIT, see `LICENSE`. The exception is `mod/`, which is under the Apache License 2.0 as above.
