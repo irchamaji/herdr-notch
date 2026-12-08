@@ -1,11 +1,6 @@
 // What a notification says, from an agent and its screen. Nothing here touches Herdr, so the
 // tests run it as it is.
-//
-//   Claude Code / lantern-app - NEEDS YOU    title: whose, in which space, and its status
-//   Fix the login form                       tab: the tab, when it says more than the space
-//   Do you want to make this edit?           message: its question, or how its reply began
 
-export const WORDS = { blocked: "NEEDS YOU", done: "DONE" };
 // A message longer than this is cut at a word, about two lines of a banner.
 export const MESSAGE_MAX = 140;
 
@@ -23,12 +18,6 @@ const REPLY = /^\s*[⏺•●]\s+(?![\w.-]+\()/;
 
 export function agentName(agent) {
   return agent.program?.name || agent.app || agent.title || agent.address;
-}
-
-export function title(agent) {
-  const space = (agent.space_name ?? "").trim();
-  const who = space ? `${agentName(agent)} / ${space}` : agentName(agent);
-  return `${who} - ${WORDS[agent.status]}`;
 }
 
 // The tab, when it says something the space doesn't: one named like its space, or only by its
@@ -83,23 +72,4 @@ export function result(screen) {
 
 export function message(agent, screen) {
   return agent.status === "blocked" ? question(screen) : result(screen);
-}
-
-// GNOME and other daemons read a notification's body as markup.
-export function escapeMarkup(text) {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-// Everything a notification says. macOS shows the tab as its own line; Linux has only a title
-// and a body, so `body` starts with it there, joined by " · ": GNOME shows a banner's body on
-// one line, with a newline as a plain space.
-export function alert(agent, screen) {
-  const where = tab(agent);
-  const said = message(agent, screen);
-  return {
-    title: title(agent),
-    tab: where,
-    message: said ?? "",
-    body: [where, said].filter(Boolean).join(" · "),
-  };
 }

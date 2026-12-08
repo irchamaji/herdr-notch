@@ -3,18 +3,18 @@
 import { View, div } from "gpui-kit";
 import { agents, checking, exec, focused, hc, setBadge, terminals, window } from "herdr";
 import { loadSettings } from "./settings.js";
+import { changes } from "./track.js";
 import { agentName, message, tab } from "./words.js";
 
 // Preferences a person may change in the installed mod.json under `settings`.
 const DEFAULT_SETTINGS = { alerts: { blocked: true, done: true } };
 
-const BUSY = new Set(["working", "blocked"]);
 const CHECK_MS = 500;
 // How much of an agent's screen and history is read for its question or reply.
 const SCREEN_LINES = 80;
 
 // $@ is HerdrNotch's own argument list; open returns once the app is launched.
-const NOTCH = `exec open -g -n "$HOME/Applications/HerdrNotch.app" --args post "$@"`;
+const NOTCH = `exec open -g -n "$HOME/Applications/HerdrNotch.app" --args "$@"`;
 
 // You're looking at an agent when Herdr is the active window and its tab is the shown one.
 function looking(agent) {
@@ -30,7 +30,7 @@ class NotchAlerts extends View {
     this.platform = window()?.platform;
     if (this.platform !== "macos") return;
     const current = agents();
-    this.seen = new Map(current.map((a) => [a.address, a.status]));
+    this.memory = { seen: new Map(current.map((a) => [a.address, a.status])), posted: new Set() };
     this.updateBadge(current, new Set(terminals().filter((t) => t?.parent).map((t) => t.address)));
     cx.spawn(async (cx) => {
       const { settings, problems } = await loadSettings("notch-alerts", DEFAULT_SETTINGS);
@@ -41,25 +41,15 @@ class NotchAlerts extends View {
     cx.timer.every(CHECK_MS, () => this.check());
   }
 
-  // Posts for each agent whose status changed since the last look, including a new agent's
-  // first one. Agents already there when it starts count as seen, and a sub-agent posts
-  // nothing, since its parent speaks for it.
+  // Posts what is new and takes back what no longer applies; track.js decides which.
   check() {
     const current = agents();
     const subAgents = new Set(terminals().filter((t) => t?.parent).map((t) => t.address));
     this.updateBadge(current, subAgents);
-    const live = new Set();
-    for (const a of current) {
-      live.add(a.address);
-      const before = this.seen.get(a.address);
-      this.seen.set(a.address, a.status);
-      if (before === a.status || subAgents.has(a.address)) continue;
-      // Only needs-you and finished have a setting, so this also skips every other status.
-      if (!this.settings.alerts[a.status]) continue;
-      if (a.status === "done" && (!BUSY.has(before) || looking(a))) continue;
-      this.post(a);
-    }
-    for (const address of this.seen.keys()) if (!live.has(address)) this.seen.delete(address);
+    const { post, clear } = changes(this.memory, current, subAgents, this.settings.alerts, looking);
+    const stamp = String(Date.now());
+    for (const agent of post) this.post(agent, stamp);
+    for (const address of clear) this.send(["clear", address, stamp]);
   }
 
   updateBadge(current, subAgents) {
@@ -80,16 +70,27 @@ class NotchAlerts extends View {
     }
   }
 
-  async post(agent) {
-    const said = message(agent, await this.screen(agent.address)) ?? "";
+  async post(agent, stamp) {
+    const { address, status } = agent;
+    const said = message(agent, await this.screen(address)) ?? "";
+    // It moved on while its screen was being read.
+    if (this.memory.seen.get(address) !== status) return;
     const space = (agent.space_name ?? "").trim();
+    await this.send(["post", status, agentName(agent), space, tab(agent), said, address, stamp]);
+  }
+
+  // Warns once if the app can't be reached, e.g. when it isn't installed.
+  async send(args) {
+    let problem;
     try {
-      await exec("sh", ["-c", NOTCH, "sh", agent.status, agentName(agent), space, tab(agent), said, agent.address]);
+      const run = await exec("sh", ["-c", NOTCH, "sh", ...args]);
+      if (run.code !== 0) problem = run.stderr.trim() || `exit code ${run.code}`;
     } catch (error) {
-      if (this.warned) return;
-      this.warned = true;
-      console.warn(`notch-alerts: couldn't post a notification: ${error}`);
+      problem = String(error);
     }
+    if (!problem || this.warned) return;
+    this.warned = true;
+    console.warn(`notch-alerts: couldn't reach HerdrNotch: ${problem}`);
   }
 
   render() {

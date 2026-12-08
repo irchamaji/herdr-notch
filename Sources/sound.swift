@@ -1,10 +1,9 @@
-// Notification sounds: which one plays for each kind of alert, and the window that picks them.
+// Notification sounds: which one plays for each kind of alert.
 import AppKit
-import SwiftUI
 
 enum Sounds {
     static let none = "None"
-    static let blockedKey = "soundBlocked", doneKey = "soundDone", volumeKey = "soundVolume"
+    static let blockedKey = "soundBlocked", doneKey = "soundDone", volumeKey = "soundVolume", mutedKey = "soundMuted"
     static let defaults: [String: Any] = [blockedKey: "Submarine", doneKey: "Glass", volumeKey: 0.7]
 
     // Your own files in ~/Library/Sounds come first, then the ones macOS ships.
@@ -34,46 +33,9 @@ enum Sounds {
         playing = sound
     }
 
-    static func play(blocked: Bool) {
-        play(UserDefaults.standard.string(forKey: blocked ? blockedKey : doneKey) ?? none)
-    }
-}
-
-struct SettingsView: View {
-    @AppStorage(Sounds.blockedKey) private var blocked = "Submarine"
-    @AppStorage(Sounds.doneKey) private var done = "Glass"
-    @AppStorage(Sounds.volumeKey) private var volume = 0.7
-    let preview: (_ blocked: Bool) -> Void
-
-    var body: some View {
-        Form {
-            Section("Sounds") {
-                row("Needs you", selection: $blocked, blocked: true)
-                row("Finished", selection: $done, blocked: false)
-                Slider(value: $volume, in: 0...1) {
-                    Text("Volume")
-                } minimumValueLabel: {
-                    Image(systemName: "speaker.fill")
-                } maximumValueLabel: {
-                    Image(systemName: "speaker.wave.3.fill")
-                } onEditingChanged: { editing in
-                    if !editing { Sounds.play(done) }
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .frame(width: 420, height: 200)
-    }
-
-    private func row(_ title: String, selection: Binding<String>, blocked: Bool) -> some View {
-        HStack {
-            Picker(title, selection: selection) {
-                Text(Sounds.none).tag(Sounds.none)
-                Divider()
-                ForEach(Sounds.files, id: \.name) { Text($0.name).tag($0.name) }
-            }
-            .onChange(of: selection.wrappedValue) { _, name in Sounds.play(name) }
-            Button("Preview") { preview(blocked) }
-        }
+    // Mute silences real alerts; a preview was asked for, so it still sounds.
+    static func play(for alert: Alert) {
+        guard alert.preview || !UserDefaults.standard.bool(forKey: mutedKey) else { return }
+        play(UserDefaults.standard.string(forKey: alert.blocked ? blockedKey : doneKey) ?? none)
     }
 }
