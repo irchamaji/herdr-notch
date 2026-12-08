@@ -1,3 +1,4 @@
+// Adapted from better-alerts (https://github.com/munza/herdr-mods), Apache-2.0. Changed for Herdr Notch.
 // settings.js: a mod's preferences from the `settings` key of its installed
 // mod.json, merged over the defaults its code ships with. Herdr reloads the
 // mod when that file is saved, so an edit applies at once. Unknown keys and

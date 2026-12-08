@@ -1,3 +1,4 @@
+// Adapted from better-alerts (https://github.com/munza/herdr-mods), Apache-2.0. Changed for Herdr Notch.
 // What a notification says, from an agent and its screen. Nothing here touches Herdr, so the
 // tests run it as it is.
 

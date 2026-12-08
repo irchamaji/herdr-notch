@@ -1,3 +1,4 @@
+// Adapted from better-alerts (https://github.com/munza/herdr-mods), Apache-2.0. Changed for Herdr Notch.
 // Notch Alerts: notch-alerts' detection, delivered to HerdrNotch.app (a panel at the Mac notch).
 // macOS only. It draws nothing, so a layout runs it as an empty floating block.
 import { View, div } from "gpui-kit";

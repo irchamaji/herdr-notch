@@ -42,4 +42,8 @@ sound it plays. Volume and mute apply to both.
 ./test.sh    # queue and mod tests (needs Node 22.12 or later)
 ```
 
-The mod's detection is adapted from the `better-alerts` Herdr mod.
+## Credits
+
+The files in `mod/` are adapted from the `better-alerts` mod in
+[munza/herdr-mods](https://github.com/munza/herdr-mods), under the Apache License 2.0. See
+`mod/LICENSE` and `mod/NOTICE`.
