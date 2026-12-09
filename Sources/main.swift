@@ -3,7 +3,11 @@
 //   open -g -n HerdrNotch.app --args clear <terminal> [stamp]
 // One resident instance owns the panel; later launches hand it their message and exit.
 import AppKit
+import OSLog
 import SwiftUI
+
+// For finding out why a panel stopped showing. Alert text is never logged.
+let log = Logger(subsystem: "dev.ircham.herdr-notch", category: "panel")
 
 extension Alert {
     var status: String { blocked ? "Needs you" : "Finished" }
@@ -104,6 +108,11 @@ final class Model: ObservableObject {
     var onSound: (Alert) -> Void = { _ in }
     var onSettings: () -> Void = {}
 
+    var state: String {
+        "current=\(current?.terminal ?? "-") stage=\(stage) progress=\(String(format: "%.2f", progress)) "
+            + "waiting=\(waiting) closing=\(closing) held=\(held)"
+    }
+
     func push(_ alert: Alert, stamp: Double = 0) {
         queue.push(alert, stamp: stamp, held: held)
         sync()
@@ -162,6 +171,7 @@ final class Model: ObservableObject {
 
     func hover(_ inside: Bool) {
         held = inside
+        log.notice("hover \(inside): \(self.state, privacy: .public)")
         guard stage != .hidden else { return }
         if inside {
             timer?.invalidate()
@@ -178,10 +188,12 @@ final class Model: ObservableObject {
         closing = true
         held = false
         stage = .hidden
+        log.notice("close began: \(self.state, privacy: .public)")
         player.play(Motion.close(from: progress), update: { [unowned self] in progress = $0 }) { [unowned self] in
             closing = false
             current = nil
             sounded = []
+            log.notice("close ended: \(self.state, privacy: .public)")
             onIdle()
         }
     }
@@ -535,11 +547,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .clear(let terminal): model.clear(terminal, stamp: message.stamp)
         case .settings: showSettings()
         }
+        let received = switch message.command {
+        case .post(let alert): "post \(alert.kind) \(alert.terminal)"
+        case .clear(let terminal): "clear \(terminal)"
+        case .settings: "settings"
+        }
+        log.notice("\(received, privacy: .public): \(self.model.state, privacy: .public) visible=\(self.panel.isVisible)")
     }
 
     // The notched display if there is one, else the main display with a slim stand-in notch.
     private func place() {
-        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
+        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else {
+            log.error("no screen to place the panel on")
+            return
+        }
         if screen.safeAreaInsets.top > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             model.notch = CGSize(width: screen.frame.width - left.width - right.width, height: screen.safeAreaInsets.top)
         } else {
@@ -549,6 +570,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.setFrame(NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
                               width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
+        log.notice("placed at \(NSStringFromRect(self.panel.frame), privacy: .public) visible=\(self.panel.isVisible)")
     }
 }
 

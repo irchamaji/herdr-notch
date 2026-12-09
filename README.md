@@ -42,6 +42,13 @@ sound it plays. Volume and mute apply to both.
 ./test.sh    # queue and mod tests (needs Node 22.12 or later)
 ```
 
+If alerts stop showing, save the log first, then restart the app (the next alert starts it):
+
+```sh
+log show --last 1d --predicate 'subsystem == "dev.ircham.herdr-notch"' > herdr-notch.log
+pkill -x HerdrNotch
+```
+
 ## Credits
 
 The files in `mod/` are adapted from the `better-alerts` mod in
