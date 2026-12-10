@@ -1,5 +1,9 @@
 # Herdr Notch
 
+> [!IMPORTANT]
+> **Archived.** Herdr Notch is being merged into [NotchPing](https://github.com/irchamaji/notchping) as
+> a module, and this repository will no longer be updated. Use NotchPing for new installs.
+
 Shows Herdr agent alerts as a panel that grows out of the Mac notch. Click it to jump to the agent,
 flick it upwards to put it away, right-click it to mute or open Settings.
 
